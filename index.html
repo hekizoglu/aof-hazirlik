@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AÖF 2026 Güz Ara Sınav Hazırlık Merkezi</title>
+  <link rel="stylesheet" href="veri/style.css">
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">AÖF</div>
+        <div>
+          <h1>2026 Güz Ara Sınav Hazırlık Merkezi</h1>
+          <p>Bornova Suphi Koyuncuoğlu Anadolu Lisesi • 8 Ders • 24 Çıkmış Sınav (480 Soru) • Ünite Analizli</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="nextExamCountdown" class="countdown-pill">Hesaplanıyor...</span>
+        <button id="btnTheme" class="btn btn-sm">🌗 Tema Değiştir</button>
+      </div>
+    </header>
+
+    <section class="hero-grid">
+      <div class="stat-card">
+        <div class="stat-label">Toplam Çözülen Soru</div>
+        <div id="globalSolved" class="stat-value">0 / 480</div>
+        <div id="globalSolvedPct" class="stat-sub">%0 tamamlandı</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Genel Başarı Oranı</div>
+        <div id="globalAccuracy" class="stat-value">%0</div>
+        <div id="globalNetSub" class="stat-sub">0 Doğru • 0 Yanlış</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Zayıf Ünite Uyarısı</div>
+        <div id="globalWeakUnits" class="stat-value" style="font-size:1.15rem; color:var(--warning);">Veri Bekleniyor</div>
+        <div class="stat-sub">%60 altı başarıya sahip üniteler</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Sınav Yeri Bilgisi</div>
+        <div class="stat-value" style="font-size:1rem;">Bornova Suphi Koyuncuoğlu AL</div>
+        <div class="stat-sub">Erzene Mah. Gençlik Cad. No:24/3 • Sıra: 20</div>
+      </div>
+    </section>
+
+    <div id="sessionsContainer"></div>
+  </div>
+
+  <script src="veri/shared.js"></script>
+  <script src="veri/summary.js"></script>
+  <script>
+    (function() {
+      const sessionsMeta = [
+        {
+          id: "s1",
+          title: "1. Oturum — 05 Aralık 2026 Cumartesi • Saat 09:30",
+          iso: "2026-12-05T09:30:00+03:00",
+          info: "Kitapçık Kodu: 0721 • Salon: B Blok 12 Nolu Sınıf (1. Kat) • Salon No: 09108425 • Sıra No: 20",
+          borderColor: "#2563eb"
+        },
+        {
+          id: "s2",
+          title: "2. Oturum — 05 Aralık 2026 Cumartesi • Saat 14:00",
+          iso: "2026-12-05T14:00:00+03:00",
+          info: "Kitapçık Kodu: 0EJZ • Salon: B Blok 4 Nolu Sınıf (Zemin) • Salon No: 09108415 • Sıra No: 20",
+          borderColor: "#7c3aed"
+        },
+        {
+          id: "s3",
+          title: "3. Oturum — 06 Aralık 2026 Pazar • Saat 09:30",
+          iso: "2026-12-06T09:30:00+03:00",
+          info: "Kitapçık Kodu: 0L4K • Bornova Suphi Koyuncuoğlu Anadolu Lisesi",
+          borderColor: "#d97706"
+        }
+      ];
+
+      function renderAll() {
+        const store = loadStore();
+        const courses = window.COURSES_SUMMARY || [];
+
+        let totalQs = 0, totalSolved = 0, totalCorrect = 0, totalWrong = 0;
+        let weakUnitsCount = 0;
+
+        const container = document.getElementById("sessionsContainer");
+        container.innerHTML = "";
+
+        sessionsMeta.forEach(sess => {
+          const sessCourses = courses.filter(c => c.session_id === sess.id);
+          const block = document.createElement("section");
+          block.className = "session-block";
+
+          const header = document.createElement("div");
+          header.className = "session-header";
+          header.style.borderLeftColor = sess.borderColor;
+          header.innerHTML = `
+            <div class="session-title-group">
+              <h2>${sess.title}</h2>
+              <div class="session-meta">📍 ${sess.info}</div>
+            </div>
+            <span class="countdown-pill">${formatCountdown(sess.iso)}</span>
+          `;
+          block.appendChild(header);
+
+          const grid = document.createElement("div");
+          grid.className = "courses-grid";
+
+          sessCourses.forEach(c => {
+            let cSolved = 0, cCorrect = 0, cWrong = 0;
+            let readCount = 0;
+            [1, 2, 3, 4].forEach(u => {
+              if (store.readUnits && store.readUnits[`${c.code}_U${u}`]) readCount++;
+            });
+            const uMap = { 1: { s:0, c:0, t:0 }, 2: { s:0, c:0, t:0 }, 3: { s:0, c:0, t:0 }, 4: { s:0, c:0, t:0 } };
+
+            c.questions_meta.forEach(qm => {
+              totalQs++;
+              if (uMap[qm.unit]) uMap[qm.unit].t++;
+              const r = store.answers[qm.id];
+              if (r) {
+                cSolved++;
+                totalSolved++;
+                if (uMap[qm.unit]) uMap[qm.unit].s++;
+                if (r.correct) {
+                  cCorrect++;
+                  totalCorrect++;
+                  if (uMap[qm.unit]) uMap[qm.unit].c++;
+                } else {
+                  cWrong++;
+                  totalWrong++;
+                }
+              }
+            });
+
+            const cTotal = c.questions_meta.length;
+            const progressPct = cTotal > 0 ? Math.round((cSolved / cTotal) * 100) : 0;
+            const accPct = cSolved > 0 ? Math.round((cCorrect / cSolved) * 100) : 0;
+
+            let unitPillsHtml = "";
+            [1, 2, 3, 4].forEach(uNum => {
+              const u = uMap[uNum];
+              let label = "-";
+              let colorStyle = "color:var(--text-muted)";
+              if (u.s > 0) {
+                const upct = Math.round((u.c / u.s) * 100);
+                label = `%${upct}`;
+                if (upct < 60) {
+                  weakUnitsCount++;
+                  colorStyle = "color:var(--danger)";
+                } else if (upct < 75) {
+                  colorStyle = "color:var(--warning)";
+                } else {
+                  colorStyle = "color:var(--success)";
+                }
+              }
+              unitPillsHtml += `
+                <div class="unit-mini-pill" title="Ünite ${uNum}: ${c.units[uNum] || ''}">
+                  <span>Ünite ${uNum}</span>
+                  <strong style="${colorStyle}">${label}</strong>
+                </div>
+              `;
+            });
+
+            const card = document.createElement("a");
+            card.href = `dersler/${c.slug}.html`;
+            card.className = "course-card";
+            card.innerHTML = `
+              <div class="course-top">
+                <div>
+                  <span class="course-code" style="background:${c.color}">${c.code}</span>
+                  <div class="course-title">${c.title}</div>
+                </div>
+                <span class="badge ${cSolved === 0 ? 'badge-info' : accPct >= 70 ? 'badge-success' : accPct >= 50 ? 'badge-warning' : 'badge-danger'}">
+                  ${cSolved === 0 ? 'Başlanmadı' : '%' + accPct + ' Başarı'}
+                </span>
+              </div>
+
+              <div>
+                <div style="display:flex; justify-content:space-between; font-size:0.82rem; color:var(--text-muted); margin-bottom:6px;">
+                  <span>İlerleme: ${cSolved} / ${cTotal} Soru</span>
+                  <span>${c.exam_count} Çıkmış Sınav</span>
+                </div>
+                <div class="progress-bar-wrap">
+                  <div class="progress-bar-fill" style="width:${progressPct}%; background:${c.color}"></div>
+                </div>
+              </div>
+
+              <div>
+                <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:6px;">Ünite Bazlı Başarım (Vize Ünite 1–4):</div>
+                <div class="unit-mini-grid">${unitPillsHtml}</div>
+              </div>
+
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:auto; padding-top:6px;">
+                <span style="font-size:0.8rem; color:var(--text-muted);">${readCount}/4 Ünite Okundu • ${cCorrect}D/${cWrong}Y</span>
+                <div style="display:flex; gap:6px;">
+                  <span class="btn btn-sm" onclick="event.preventDefault(); window.location.href='dersler/${c.slug}.html#unit-1';">📖 Konu Özeti</span>
+                  <span class="btn btn-primary btn-sm" onclick="event.preventDefault(); window.location.href='dersler/${c.slug}.html#exams';">📝 Sınavlar →</span>
+                </div>
+              </div>
+            `;
+            grid.appendChild(card);
+          });
+
+          block.appendChild(grid);
+          container.appendChild(block);
+        });
+
+        // Global summary
+        document.getElementById("globalSolved").textContent = `${totalSolved} / ${totalQs}`;
+        document.getElementById("globalSolvedPct").textContent = `%${totalQs ? Math.round((totalSolved / totalQs) * 100) : 0} tamamlandı`;
+        const gAcc = totalSolved > 0 ? Math.round((totalCorrect / totalSolved) * 100) : 0;
+        const gNet = Math.max(0, totalCorrect - totalWrong * 0.25).toFixed(2);
+        document.getElementById("globalAccuracy").textContent = `%${gAcc}`;
+        document.getElementById("globalNetSub").textContent = `${totalCorrect} Doğru • ${totalWrong} Yanlış (${gNet} Net)`;
+        document.getElementById("globalWeakUnits").textContent = totalSolved === 0 ? "Henüz soru çözülmedi" : (weakUnitsCount > 0 ? `${weakUnitsCount} Ünite Tekrar İstiyor` : "Tüm Üniteler İyi Durumda! 🎉");
+        document.getElementById("nextExamCountdown").textContent = "İlk Oturuma: " + formatCountdown("2026-12-05T09:30:00+03:00");
+      }
+
+      document.getElementById("btnTheme").addEventListener("click", toggleTheme);
+      renderAll();
+      window.addEventListener("focus", renderAll);
+    })();
+  </script>
+</body>
+</html>

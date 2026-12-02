@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>İŞL303U - Üretim Yönetimi</title>
+  <link rel="stylesheet" href="../veri/style.css">
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <a href="../index.html" class="btn btn-sm">← Ana Merkez</a>
+        <div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span id="courseCode" class="course-code">İŞL303U</span>
+            <h1 id="courseTitle">Üretim Yönetimi</h1>
+          </div>
+          <p id="courseMeta"></p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="countdownBadge" class="countdown-pill"></span>
+        <button id="btnTheme" class="btn btn-sm" title="Gece / Gündüz Modu">🌗 Tema</button>
+      </div>
+    </header>
+
+    <!-- COURSE DASHBOARD VIEW -->
+    <div id="dashboardView">
+      <!-- Main Navigation Tabs -->
+      <div class="main-nav-tabs">
+        <button id="tabBtnStudyGuide" class="main-tab-btn active">📖 Ünite Konu Anlatımı & Sınav Özeti (Ünite 1–4)</button>
+        <button id="tabBtnExams" class="main-tab-btn">📝 Çıkmış Sınavlar & Ünite Testleri</button>
+      </div>
+
+      <!-- TAB 1: STUDY GUIDE / KONU ANLATIMI -->
+      <section id="studyGuideSection">
+        <div class="study-layout">
+          <aside class="unit-selector-list" id="unitSelectorList"></aside>
+
+          <article class="study-reader-card">
+            <div class="study-reader-header">
+              <div>
+                <span id="readerUnitBadge" class="course-code" style="margin-bottom:8px;">ÜNİTE 1</span>
+                <h2 id="readerUnitTitle" style="font-size:1.45rem; font-weight:800;">Ünite Başlığı</h2>
+                <p id="readerUnitSummary" style="color:var(--text-muted); font-size:0.92rem; margin-top:4px;"></p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="btnToggleReadUnit" class="btn btn-sm">📖 Okudum İşaretle</button>
+                <button id="btnStartUnitQuizTop" class="btn btn-primary btn-sm">🎯 Ünite Testini Çöz</button>
+              </div>
+            </div>
+
+            <div id="readerBody"></div>
+
+            <div class="study-reader-footer">
+              <button id="btnStartUnitQuizBottom" class="btn btn-success">🎯 Konuyu Öğrendim → Ünite Sınavına Başla</button>
+              <button id="btnNextStudyUnit" class="btn btn-primary">Sonraki Ünite →</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 2: EXAMS & STATS -->
+      <section id="examsSection" class="hidden">
+        <div class="hero-grid">
+          <div class="stat-card">
+            <div class="stat-label">Çözülen Soru</div>
+            <div id="statTotalQs" class="stat-value">0 / 60</div>
+            <div class="stat-sub">Çıkmış Sınav Havuzu</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Genel Başarım</div>
+            <div id="statAccuracy" class="stat-value">%0</div>
+            <div id="statAccuracySub" class="stat-sub">0 Doğru • 0 Yanlış</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Yanlış Havuzu</div>
+            <div id="statWrongCount" class="stat-value" style="color:var(--danger)">0</div>
+            <div class="stat-sub">Tekrar edilmesi gereken</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Favori Sorular</div>
+            <div id="statFavCount" class="stat-value" style="color:var(--warning)">0</div>
+            <div class="stat-sub">Yıldızlı sorularınız</div>
+          </div>
+        </div>
+
+        <div class="topbar" style="margin-bottom:24px;">
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <span style="font-weight:700; font-size:0.9rem;">Çalışma Modu:</span>
+            <div class="mode-toggle">
+              <button id="modeStudyBtn" class="active">⚡ Öğrenme Modu (Anında Cevap)</button>
+              <button id="modeExamBtn">⏱ Gerçek Sınav Modu (Süreli • 4Y=1D)</button>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btnMixedExam" class="btn btn-primary btn-sm">🎲 Karma 20 Soru Deneme</button>
+            <button id="btnAllQuestions" class="btn btn-sm">📚 Tüm Vize Soruları</button>
+            <button id="btnPracticeWrong" class="btn btn-danger btn-sm">Yanlışlarımı Çöz</button>
+            <button id="btnPracticeFav" class="btn btn-sm">★ Favorilerim</button>
+            <button id="btnPracticeGenerated" class="btn btn-sm" disabled>✨ Üretilmiş Sorular</button>
+            <button id="btnResetCourse" class="btn btn-outline btn-sm" title="İlerlemeyi Sıfırla">↺ Sıfırla</button>
+          </div>
+        </div>
+
+        <h2 style="font-size:1.15rem; margin-bottom:14px;">📄 Orijinal Çıkmış Sınavlar</h2>
+        <div id="examsGrid" class="panel-grid"></div>
+
+        <h2 style="font-size:1.15rem; margin-bottom:14px;">📊 Ünite Bazlı Başarım ve Konu Testleri</h2>
+        <div id="unitsGrid" class="panel-grid"></div>
+      </section>
+    </div>
+
+    <!-- QUIZ RUNNER VIEW -->
+    <div id="quizView" class="hidden">
+      <div class="quiz-layout">
+        <div class="question-card">
+          <div class="q-header">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong id="qCounter" style="font-size:1rem;">Soru 1 / 20</strong>
+              <span id="qUnitBadge" class="badge badge-info">Ünite 1</span>
+              <span id="qTermBadge" class="badge badge-warning">2025-2026 GÜZ ARA</span>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <a id="qPdfLink" href="#" target="_blank" class="btn btn-outline btn-sm">📄 Orijinal PDF</a>
+              <button id="btnToggleFav" class="btn btn-sm">☆ Favoriye Ekle</button>
+            </div>
+          </div>
+
+          <div id="qImages" class="q-images hidden"></div>
+          <div id="qStem" class="q-stem"></div>
+          <div id="optionsList" class="options-list"></div>
+
+          <div class="q-footer">
+            <button id="btnPrevQ" class="btn">← Önceki Soru</button>
+            <span style="font-size:0.8rem; color:var(--text-muted);">Klavye: A-E ile şık seç • ← → ile geçiş yap</span>
+            <button id="btnNextQ" class="btn btn-primary">Sonraki Soru →</button>
+          </div>
+        </div>
+
+        <aside class="sidebar-card">
+          <div id="timerBox" class="timer-box hidden">⏱ 30:00</div>
+          <div style="font-weight:700; font-size:0.95rem; margin-bottom:4px;" id="quizTitle">Sınav</div>
+          <p style="font-size:0.8rem; color:var(--text-muted);">Soru Numaraları:</p>
+          <div id="qNavGrid" class="q-nav-grid"></div>
+          <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
+            <button id="btnFinishNow" class="btn btn-success btn-sm">✓ Sınavı Bitir ve Değerlendir</button>
+            <button id="btnExitQuiz" class="btn btn-outline btn-sm">✕ Derse Geri Dön</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- RESULT VIEW -->
+    <div id="resultView" class="hidden">
+      <div class="question-card" style="max-width:780px; margin:0 auto;">
+        <h2 id="resTitle" style="margin-bottom:12px;">Sınav Sonucu</h2>
+        <div style="padding:20px; border-radius:12px; background:var(--bg); border:1px solid var(--border); margin-bottom:20px; text-align:center;">
+          <div id="resScore" style="font-size:2.4rem; font-weight:800; color:var(--success);">0 Puan</div>
+          <div id="resNet" style="font-size:1rem; color:var(--text-muted); margin-top:4px;"></div>
+        </div>
+
+        <h3 style="font-size:1.02rem; margin-bottom:10px;">📊 Bu Sınavdaki Ünite Karnesi</h3>
+        <div id="resUnitList" style="margin-bottom:22px;"></div>
+
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <button id="btnReviewAnswers" class="btn btn-primary">🔍 Soruları ve Cevapları İncele</button>
+          <button id="btnBackToCourse" class="btn">← Ders Sayfasına Dön</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../veri/shared.js"></script>
+  <script src="../veri/uretim-yonetimi.js"></script>
+  <script src="../veri/course-engine.js"></script>
+</body>
+</html>
