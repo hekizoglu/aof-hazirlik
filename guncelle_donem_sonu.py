@@ -809,9 +809,32 @@ def main():
     with open(os.path.join(VERI_DIR, "summary.js"), "w", encoding="utf-8") as sf:
         sf.write("window.COURSES_SUMMARY = " + json.dumps(summary_list, ensure_ascii=False) + ";\n")
 
+    # Bump cache-busting version query string in index.html and dersler/*.html
+    import time
+    ver_tag = f"v={int(time.time())}"
+    html_files = [os.path.join(ROOT_DIR, "index.html")] + sorted(
+        glob.glob(os.path.join(ROOT_DIR, "dersler", "*.html"))
+    )
+    for hf in html_files:
+        if not os.path.exists(hf):
+            continue
+        htxt = open(hf, encoding="utf-8").read()
+        htxt = re.sub(
+            r'((?:href|src)=["\'](?:\.\./)?veri/[^"\'?]+)(?:\?v=[^"\']*)?(["\'])',
+            rf"\1?{ver_tag}\2",
+            htxt,
+        )
+        htxt = re.sub(
+            r'(`veri/\$\{slug\}\.js)(?:\?v=[^`]*)?(`)',
+            rf"\1?{ver_tag}\2",
+            htxt,
+        )
+        with open(hf, "w", encoding="utf-8") as hout:
+            hout.write(htxt)
+
     grand_total = sum(len(c["questions_meta"]) for c in summary_list)
     grand_exams = sum(c["exam_count"] for c in summary_list)
-    print(f"\nTOPLAM: {grand_exams} Benzersiz Sınav • {grand_total} Çıkmış Soru başarıyla güncellendi!")
+    print(f"\nTOPLAM: {grand_exams} Benzersiz Sınav • {grand_total} Çıkmış Soru başarıyla güncellendi! ({ver_tag})")
 
 
 if __name__ == "__main__":

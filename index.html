@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AÖF 2026-2027 Güz Dönem Sonu (Final) Akıllı Hazırlık Merkezi</title>
-  <link rel="stylesheet" href="veri/style.css">
+  <link rel="stylesheet" href="veri/style.css?v=1796643092">
 </head>
 <body>
   <div class="container">
@@ -131,8 +131,8 @@
     </div>
   </div>
 
-  <script src="veri/shared.js"></script>
-  <script src="veri/summary.js"></script>
+  <script src="veri/shared.js?v=1796643092"></script>
+  <script src="veri/summary.js?v=1796643092"></script>
   <script>
     (function() {
       // Interleaved 32-unit schedule alternating quantitative, tech, and verbal/business courses!
@@ -375,7 +375,7 @@
         if (loadedCourseObjects[slug]) return Promise.resolve(loadedCourseObjects[slug]);
         return new Promise((resolve, reject) => {
           const s = document.createElement("script");
-          s.src = `veri/${slug}.js`;
+          s.src = `veri/${slug}.js?v=1796643092`;
           s.onload = () => {
             if (window.COURSE_DATA && window.COURSE_DATA.slug === slug) {
               loadedCourseObjects[slug] = JSON.parse(JSON.stringify(window.COURSE_DATA));
