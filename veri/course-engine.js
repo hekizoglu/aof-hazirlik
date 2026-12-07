@@ -4,36 +4,42 @@
 
   let currentMode = "study"; // 'study' | 'exam'
   let activeMainTab = "studyGuide"; // 'studyGuide' | 'exams'
-  let selectedStudyUnit = 1;
+  let selectedStudyUnit = 5; // Default to Unit 5 for Dönem Sonu focus!
   let activeQuiz = null;
 
-  function getAllQuestions(onlyVize = false) {
+  function getAllQuestions(filterMode = "all") {
     const list = [];
     C.exams.forEach(ex => {
       ex.questions.forEach(q => {
-        if (!onlyVize || q.vize_scope) list.push(q);
+        if (filterMode === "vize" && q.unit > 4) return;
+        if (filterMode === "final_new" && q.unit < 5) return;
+        list.push(q);
       });
     });
-    (C.generated_questions || []).forEach(q => list.push(q));
+    (C.generated_questions || []).forEach(q => {
+      if (filterMode === "vize" && q.unit > 4) return;
+      if (filterMode === "final_new" && q.unit < 5) return;
+      list.push(q);
+    });
     return list;
   }
 
   function renderHeader() {
-    document.title = `${C.code} - ${C.title} | AÖF Sınav Merkezi`;
+    document.title = `${C.code} - ${C.title} | Dönem Sonu Hazırlık Merkezi`;
     document.getElementById("courseCode").textContent = C.code;
     document.getElementById("courseCode").style.background = C.color;
     document.getElementById("courseTitle").textContent = C.title;
-    document.getElementById("courseMeta").textContent = `${C.exam_time_str} • Kitapçık: ${C.booklet} • ${C.location}`;
+    document.getElementById("courseMeta").textContent = `${C.exam_time_str} • ${C.location}`;
     document.getElementById("countdownBadge").textContent = formatCountdown(C.exam_iso);
   }
 
   function computeUnitStats() {
     const store = loadStore();
     const stats = {};
-    Object.keys(C.units).forEach(u => {
-      stats[u] = { unit: Number(u), title: C.units[u], total: 0, solved: 0, correct: 0, wrong: 0 };
-    });
-    getAllQuestions(false).forEach(q => {
+    for (let u = 1; u <= 8; u++) {
+      stats[u] = { unit: u, title: C.units[u] || C.units[String(u)] || `Ünite ${u}`, total: 0, solved: 0, correct: 0, wrong: 0 };
+    }
+    getAllQuestions("all").forEach(q => {
       const u = q.unit;
       if (!stats[u]) stats[u] = { unit: u, title: q.unit_title || `Ünite ${u}`, total: 0, solved: 0, correct: 0, wrong: 0 };
       stats[u].total++;
@@ -57,11 +63,8 @@
     document.getElementById("studyGuideSection").classList.toggle("hidden", tabName !== "studyGuide");
     document.getElementById("examsSection").classList.toggle("hidden", tabName !== "exams");
 
-    if (tabName === "studyGuide") {
-      renderStudyGuide();
-    } else {
-      renderDashboard();
-    }
+    if (tabName === "studyGuide") renderStudyGuide();
+    else renderDashboard();
   }
 
   function renderStudyGuide() {
@@ -72,8 +75,21 @@
     const selectorEl = document.getElementById("unitSelectorList");
     selectorEl.innerHTML = "";
 
-    [1, 2, 3, 4].forEach(uNum => {
-      const uTitle = (notes[uNum] && notes[uNum].title) || C.units[uNum] || `Ünite ${uNum}`;
+    [1, 2, 3, 4, 5, 6, 7, 8].forEach(uNum => {
+      if (uNum === 1) {
+        const hdr1 = document.createElement("div");
+        hdr1.style.cssText = "font-size:0.75rem; font-weight:800; color:var(--text-muted); text-transform:uppercase; padding:2px 4px;";
+        hdr1.textContent = "📌 Vize Konuları (%30 Ağırlık)";
+        selectorEl.appendChild(hdr1);
+      } else if (uNum === 5) {
+        const hdr2 = document.createElement("div");
+        hdr2.style.cssText = "font-size:0.75rem; font-weight:800; color:var(--warning); text-transform:uppercase; padding:8px 4px 2px;";
+        hdr2.textContent = "🔥 Dönem Sonu Yeni Üniteler (%70 Ağırlık)";
+        selectorEl.appendChild(hdr2);
+      }
+
+      const noteEntry = notes[uNum] || notes[String(uNum)];
+      const uTitle = (noteEntry && noteEntry.title) || C.units[uNum] || C.units[String(uNum)] || `Ünite ${uNum}`;
       const readKey = `${C.code}_U${uNum}`;
       const isRead = !!store.readUnits[readKey];
       const st = uStats[uNum] || { total: 0, solved: 0, correct: 0 };
@@ -83,14 +99,14 @@
       btn.className = "unit-select-btn" + (selectedStudyUnit === uNum ? " active" : "");
       btn.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; width:100%;">
-          <strong style="font-size:0.82rem; color:${C.color};">ÜNİTE ${uNum}</strong>
+          <strong style="font-size:0.8rem; color:${uNum >= 5 ? 'var(--warning)' : C.color};">ÜNİTE ${uNum} ${uNum >= 5 ? '★ FİNAL' : ''}</strong>
           <div style="display:flex; gap:5px; align-items:center;">
             ${isRead ? '<span class="badge badge-success">✓ Okundu</span>' : ''}
             ${pct !== null ? `<span class="badge ${pct >= 70 ? 'badge-success' : pct >= 50 ? 'badge-warning' : 'badge-danger'}">%${pct}</span>` : ''}
           </div>
         </div>
-        <div style="font-weight:700; font-size:0.93rem; line-height:1.35;">${uTitle}</div>
-        <div style="font-size:0.77rem; color:var(--text-muted);">${st.total} Çıkmış Soru • Çözülen: ${st.solved}/${st.total}</div>
+        <div style="font-weight:700; font-size:0.9rem; line-height:1.35;">${uTitle}</div>
+        <div style="font-size:0.76rem; color:var(--text-muted);">${st.total} Çıkmış Soru • Çözülen: ${st.solved}/${st.total}</div>
       `;
       btn.addEventListener("click", () => {
         selectedStudyUnit = uNum;
@@ -100,37 +116,33 @@
       selectorEl.appendChild(btn);
     });
 
-    // Render Reader Pane
-    const noteObj = notes[selectedStudyUnit];
-    const uTitle = (noteObj && noteObj.title) || C.units[selectedStudyUnit] || `Ünite ${selectedStudyUnit}`;
+    const noteObj = notes[selectedStudyUnit] || notes[String(selectedStudyUnit)];
+    const uTitle = (noteObj && noteObj.title) || C.units[selectedStudyUnit] || C.units[String(selectedStudyUnit)] || `Ünite ${selectedStudyUnit}`;
     const readKey = `${C.code}_U${selectedStudyUnit}`;
     const isRead = !!store.readUnits[readKey];
     const st = uStats[selectedStudyUnit] || { total: 0, solved: 0, correct: 0, wrong: 0 };
 
-    document.getElementById("readerUnitBadge").textContent = `ÜNİTE ${selectedStudyUnit} KONU ANLATIMI`;
+    document.getElementById("readerUnitBadge").textContent = `ÜNİTE ${selectedStudyUnit} ${selectedStudyUnit >= 5 ? '• FİNAL YENİ KONU (%70)' : '• VİZE TEKRAR (%30)'}`;
     document.getElementById("readerUnitBadge").style.background = C.color;
     document.getElementById("readerUnitTitle").textContent = uTitle;
-    document.getElementById("readerUnitSummary").textContent = (noteObj && noteObj.summary) || "Bu ünitede çıkan tüm sınav sorularının kapsamlı özeti ve püf noktaları aşağıda yer almaktadır.";
+    document.getElementById("readerUnitSummary").textContent = (noteObj && noteObj.summary) || "Bu ünitede çıkan tüm Dönem Sonu ve Ara Sınav sorularının kapsamlı özeti aşağıda yer almaktadır.";
 
     const btnMarkRead = document.getElementById("btnToggleReadUnit");
     btnMarkRead.textContent = isRead ? "✓ Okundu Olarak İşaretlendi" : "📖 Okudum Olarak İşaretle";
     btnMarkRead.className = isRead ? "btn btn-success btn-sm" : "btn btn-sm";
 
-    const btnStartUnitTop = document.getElementById("btnStartUnitQuizTop");
-    btnStartUnitTop.textContent = `🎯 Ünite ${selectedStudyUnit} Testini Çöz (${st.total} Soru)`;
-
-    const btnStartUnitBottom = document.getElementById("btnStartUnitQuizBottom");
-    btnStartUnitBottom.textContent = `🎯 Konuyu Öğrendim → Ünite ${selectedStudyUnit} Sınavına Başla (${st.total} Soru)`;
+    document.getElementById("btnStartUnitQuizTop").textContent = `🎯 Ünite ${selectedStudyUnit} Testini Çöz (${st.total} Soru)`;
+    document.getElementById("btnStartUnitQuizBottom").textContent = `🎯 Konuyu Öğrendim → Ünite ${selectedStudyUnit} Sınavına Başla (${st.total} Soru)`;
 
     const bodyEl = document.getElementById("readerBody");
     if (noteObj && noteObj.html) {
       bodyEl.innerHTML = noteObj.html;
     } else {
-      bodyEl.innerHTML = `<p style="color:var(--text-muted);">Bu ünite için konu anlatımı yükleniyor...</p>`;
+      bodyEl.innerHTML = `<p style="color:var(--text-muted);">Bu ünite için konu anlatımı hazırlanıyor...</p>`;
     }
 
     const nextUnitBtn = document.getElementById("btnNextStudyUnit");
-    if (selectedStudyUnit < 4) {
+    if (selectedStudyUnit < 8) {
       nextUnitBtn.classList.remove("hidden");
       nextUnitBtn.textContent = `Sonraki: Ünite ${selectedStudyUnit + 1} Konu Anlatımı →`;
     } else {
@@ -140,7 +152,7 @@
 
   function renderDashboard() {
     const store = loadStore();
-    const allQs = getAllQuestions(false);
+    const allQs = getAllQuestions("all");
     let solved = 0, correct = 0, wrong = 0, favCount = 0;
     const wrongQuestions = [];
     const favQuestions = [];
@@ -173,7 +185,7 @@
     document.getElementById("modeStudyBtn").classList.toggle("active", currentMode === "study");
     document.getElementById("modeExamBtn").classList.toggle("active", currentMode === "exam");
 
-    // 1. Original Past Exams
+    // 1. Original Past Exams (Dönem Sonu sorted first!)
     const examsContainer = document.getElementById("examsGrid");
     examsContainer.innerHTML = "";
     C.exams.forEach(ex => {
@@ -186,36 +198,38 @@
           else exWrong++;
         }
       });
-      const exScore = Math.max(0, Math.round((exCorrect - exWrong * 0.25) * 5));
+      const exScore = ex.questions.length > 0 ? Math.max(0, Math.round(((exCorrect - exWrong * 0.25) / ex.questions.length) * 100)) : 0;
+      const badgeClass = ex.is_final ? "badge-success" : (ex.is_midterm ? "badge-info" : "badge-warning");
+      const badgeLabel = ex.is_final ? "🔥 Dönem Sonu (Final)" : (ex.is_midterm ? "Vize Çıkmış Sınav" : "Yaz Okulu (Ünite 1-8)");
 
       const card = document.createElement("div");
       card.className = "exam-box";
+      if (ex.is_final) card.style.borderColor = "rgba(16, 185, 129, 0.35)";
       card.innerHTML = `
         <div>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-            <span class="badge ${ex.is_midterm ? 'badge-info' : 'badge-warning'}">${ex.is_midterm ? 'Vize Çıkmış Sınav' : 'Yaz Okulu (Ünite 1-8)'}</span>
+            <span class="badge ${badgeClass}">${badgeLabel}</span>
             <span style="font-size:0.8rem; color:var(--text-muted);">${ex.questions.length} Soru</span>
           </div>
-          <h3 style="font-size:1.08rem; margin-bottom:6px;">${ex.term}</h3>
-          <p style="font-size:0.84rem; color:var(--text-muted);">
+          <h3 style="font-size:1.05rem; margin-bottom:6px;">${ex.term}</h3>
+          <p style="font-size:0.83rem; color:var(--text-muted);">
             Çözülen: <strong>${exSolved}/${ex.questions.length}</strong>
             ${exSolved > 0 ? ` • Doğru: <strong style="color:var(--success)">${exCorrect}</strong> • Yanlış: <strong style="color:var(--danger)">${exWrong}</strong> • Puan: <strong>${exScore}</strong>` : ''}
           </p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-primary btn-sm" style="flex:1;" data-start-exam="${ex.exam_id}">Sınavı Başlat</button>
-          <a class="btn btn-outline btn-sm" href="../${encodeURIComponent(ex.pdf_file)}" target="_blank" title="Orijinal PDF'i Aç">PDF</a>
+          <a class="btn btn-outline btn-sm" href="../${ex.pdf_file.split('/').map(encodeURIComponent).join('/')}" target="_blank" title="Orijinal PDF'i Aç">PDF</a>
         </div>
       `;
       examsContainer.appendChild(card);
     });
 
-    // 2. Unit Performance Cards
+    // 2. Unit Performance Cards (Units 1..8)
     const unitsContainer = document.getElementById("unitsGrid");
     unitsContainer.innerHTML = "";
     const uStats = computeUnitStats();
     Object.values(uStats).sort((a, b) => a.unit - b.unit).forEach(us => {
-      if (us.total === 0) return;
       const pct = us.solved > 0 ? Math.round((us.correct / us.solved) * 100) : 0;
       let barColor = C.color;
       let statusBadge = `<span class="badge badge-info">Henüz Çözülmedi</span>`;
@@ -227,13 +241,14 @@
 
       const uBox = document.createElement("div");
       uBox.className = "unit-box";
+      if (us.unit >= 5) uBox.style.borderLeft = `4px solid ${C.color}`;
       uBox.innerHTML = `
         <div>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-            <strong style="color:${C.color}; font-size:0.88rem;">ÜNİTE ${us.unit} ${us.unit > 4 ? '(Vize Dışı)' : ''}</strong>
+            <strong style="color:${us.unit >= 5 ? 'var(--warning)' : C.color}; font-size:0.86rem;">ÜNİTE ${us.unit} ${us.unit >= 5 ? '★ YENİ FİNAL' : '(Vize)'}</strong>
             ${statusBadge}
           </div>
-          <h4 style="font-size:0.98rem; margin-bottom:10px;">${us.title}</h4>
+          <h4 style="font-size:0.96rem; margin-bottom:10px;">${us.title}</h4>
           <div class="progress-bar-wrap" style="margin-bottom:8px;">
             <div class="progress-bar-fill" style="width:${pct}%; background:${barColor};"></div>
           </div>
@@ -243,26 +258,24 @@
           </div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          ${us.unit <= 4 ? `<button class="btn btn-outline btn-sm" data-read-unit="${us.unit}">📖 Konu Özeti</button>` : ''}
-          <button class="btn btn-primary btn-sm" style="flex:1;" data-start-unit="${us.unit}">Testi Çöz (${us.total})</button>
+          <button class="btn btn-outline btn-sm" data-read-unit="${us.unit}">📖 Konu Özeti</button>
+          <button class="btn btn-primary btn-sm" style="flex:1;" ${us.total === 0 ? 'disabled' : ''} data-start-unit="${us.unit}">Testi Çöz (${us.total})</button>
         </div>
       `;
       unitsContainer.appendChild(uBox);
     });
 
-    // 3. Special Practice Buttons
     const btnWrong = document.getElementById("btnPracticeWrong");
     btnWrong.disabled = wrongQuestions.length === 0;
-    btnWrong.textContent = wrongQuestions.length > 0 ? `Yanlış Yaptıklarımı Çöz (${wrongQuestions.length} Soru)` : "Yanlış Soru Yok";
+    btnWrong.textContent = wrongQuestions.length > 0 ? `Yanlışlarımı Çöz (${wrongQuestions.length})` : "Yanlış Soru Yok";
 
     const btnFav = document.getElementById("btnPracticeFav");
     btnFav.disabled = favQuestions.length === 0;
-    btnFav.textContent = favQuestions.length > 0 ? `Favori Sorularımı Çöz (${favQuestions.length} Soru)` : "Favori Soru Yok";
+    btnFav.textContent = favQuestions.length > 0 ? `★ Favorilerim (${favQuestions.length})` : "★ Favori Yok";
 
-    const genCount = (C.generated_questions || []).length;
-    const btnGen = document.getElementById("btnPracticeGenerated");
-    btnGen.disabled = genCount === 0;
-    btnGen.textContent = genCount > 0 ? `Üretilmiş Yeni Soruları Çöz (${genCount} Soru)` : "Üretilmiş Sorular (Hazır Altyapı)";
+    const newFinalQs = getAllQuestions("final_new");
+    const btnNewUnits = document.getElementById("btnAllQuestions");
+    btnNewUnits.textContent = `🔥 Sadece Ünite 5–8 Kampı (${newFinalQs.length} Soru)`;
 
     examsContainer.querySelectorAll("[data-start-exam]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -274,8 +287,8 @@
     unitsContainer.querySelectorAll("[data-start-unit]").forEach(btn => {
       btn.addEventListener("click", () => {
         const uNum = Number(btn.dataset.startUnit);
-        const qs = getAllQuestions(false).filter(q => q.unit === uNum);
-        startQuiz(`Ünite ${uNum}: ${C.units[uNum]}`, qs, null);
+        const qs = getAllQuestions("all").filter(q => q.unit === uNum);
+        startQuiz(`Ünite ${uNum}: ${C.units[uNum] || C.units[String(uNum)]}`, qs, null);
       });
     });
 
@@ -295,6 +308,24 @@
       [copy[i], copy[j]] = [copy[j], copy[i]];
     }
     return copy;
+  }
+
+  function buildRealisticFinalMock() {
+    // 30% Units 1-4 (6 questions) + 70% Units 5-8 (14 questions), prioritizing unsolved or low-box questions!
+    const store = loadStore();
+    const scorePriority = (q) => {
+      const r = store.answers[q.id];
+      if (!r) return 10 + Math.random(); // Unsolved first!
+      if (!r.correct) return 20 + Math.random(); // Wrong highest!
+      return (5 - (r.box || 2)) + Math.random();
+    };
+    const u14 = getAllQuestions("vize").sort((a, b) => scorePriority(b) - scorePriority(a));
+    const u58 = getAllQuestions("final_new").sort((a, b) => scorePriority(b) - scorePriority(a));
+
+    const take58 = u58.slice(0, Math.min(14, u58.length));
+    const needed14 = 20 - take58.length;
+    const take14 = u14.slice(0, Math.min(needed14, u14.length));
+    return [...take14.sort((a, b) => a.unit - b.unit), ...take58.sort((a, b) => a.unit - b.unit)];
   }
 
   function startQuiz(title, questions, examRefId) {
@@ -365,7 +396,8 @@
 
     const pdfLink = document.getElementById("qPdfLink");
     if (q.pdf_file) {
-      pdfLink.href = `../${encodeURIComponent(q.pdf_file)}#page=${q.page || 1}`;
+      const encodedRel = q.pdf_file.split("/").map(encodeURIComponent).join("/");
+      pdfLink.href = `../${encodedRel}#page=${q.page || 1}`;
       pdfLink.classList.remove("hidden");
     } else {
       pdfLink.classList.add("hidden");
@@ -420,18 +452,13 @@
   function selectOption(letter) {
     if (!activeQuiz || activeQuiz.finished) return;
     const q = activeQuiz.questions[activeQuiz.currentIndex];
-    const alreadyAnsweredInThisRun = !!activeQuiz.userAnswers[q.id];
-    if (activeQuiz.mode === "study" && alreadyAnsweredInThisRun) return;
+    if (activeQuiz.mode === "study" && !!activeQuiz.userAnswers[q.id]) return;
 
     activeQuiz.userAnswers[q.id] = letter;
 
     if (activeQuiz.mode === "study") {
       const store = loadStore();
-      store.answers[q.id] = {
-        selected: letter,
-        correct: letter === q.answer,
-        ts: Date.now()
-      };
+      recordAnswerInStore(store, q.id, letter, letter === q.answer);
       saveStore(store);
     }
 
@@ -488,11 +515,11 @@
       } else if (ans === q.answer) {
         correct++;
         unitBreakdown[q.unit].correct++;
-        store.answers[q.id] = { selected: ans, correct: true, ts: Date.now() };
+        if (activeQuiz.mode === "exam") recordAnswerInStore(store, q.id, ans, true);
       } else {
         wrong++;
         unitBreakdown[q.unit].wrong++;
-        store.answers[q.id] = { selected: ans, correct: false, ts: Date.now() };
+        if (activeQuiz.mode === "exam") recordAnswerInStore(store, q.id, ans, false);
       }
     });
 
@@ -510,7 +537,7 @@
       score: score100,
       ts: Date.now()
     });
-    store.examHistory = store.examHistory.slice(0, 100);
+    store.examHistory = store.examHistory.slice(0, 120);
     saveStore(store);
 
     document.getElementById("quizView").classList.add("hidden");
@@ -533,7 +560,7 @@
         <div style="display:flex; align-items:center; gap:10px;">
           <span style="font-size:0.88rem;">${ub.correct} D / ${ub.wrong} Y / ${ub.empty} B</span>
           <span class="badge ${pct >= 70 ? 'badge-success' : pct >= 50 ? 'badge-warning' : 'badge-danger'}">%${pct}</span>
-          ${ub.unit <= 4 && pct < 80 ? `<button class="btn btn-outline btn-sm" data-goto-study="${ub.unit}">📖 Özeti Oku</button>` : ''}
+          ${pct < 80 ? `<button class="btn btn-outline btn-sm" data-goto-study="${ub.unit}">📖 Özeti Oku</button>` : ''}
         </div>
       `;
       uTable.appendChild(row);
@@ -561,45 +588,71 @@
   document.addEventListener("DOMContentLoaded", () => {
     renderHeader();
 
-    // Check URL hash e.g. #exams or #unit-2
     if (window.location.hash === "#exams") {
       activeMainTab = "exams";
     } else if (window.location.hash.startsWith("#unit-")) {
       const u = parseInt(window.location.hash.replace("#unit-", ""), 10);
-      if (u >= 1 && u <= 4) selectedStudyUnit = u;
+      if (u >= 1 && u <= 8) selectedStudyUnit = u;
       activeMainTab = "studyGuide";
+    } else if (window.location.hash.startsWith("#quiz-unit-")) {
+      const u = parseInt(window.location.hash.replace("#quiz-unit-", ""), 10);
+      if (u >= 1 && u <= 8) {
+        selectedStudyUnit = u;
+        setTimeout(() => {
+          const qs = getAllQuestions("all").filter(q => q.unit === u);
+          if (qs.length > 0) startQuiz(`Ünite ${u}: ${C.units[u] || C.units[String(u)]}`, qs, null);
+        }, 50);
+      }
     }
 
     switchMainTab(activeMainTab, selectedStudyUnit);
     renderDashboard();
 
-    document.getElementById("btnTheme").addEventListener("click", toggleTheme);
+    window.addEventListener("aof-store-synced", () => {
+      if (!activeQuiz) {
+        renderStudyGuide();
+        renderDashboard();
+      }
+    });
 
+    document.getElementById("btnTheme").addEventListener("click", toggleTheme);
     document.getElementById("tabBtnStudyGuide").addEventListener("click", () => switchMainTab("studyGuide"));
     document.getElementById("tabBtnExams").addEventListener("click", () => switchMainTab("exams"));
 
     document.getElementById("btnToggleReadUnit").addEventListener("click", () => {
       const store = loadStore();
       const readKey = `${C.code}_U${selectedStudyUnit}`;
-      if (store.readUnits[readKey]) delete store.readUnits[readKey];
-      else store.readUnits[readKey] = true;
+      if (store.readUnits[readKey]) {
+        delete store.readUnits[readKey];
+      } else {
+        store.readUnits[readKey] = true;
+        const today = getTodayStr();
+        if (!store.dailyLogs[today]) store.dailyLogs[today] = { solved: 0, correct: 0, unitsRead: 0, karmaDone: false, ts: Date.now() };
+        store.dailyLogs[today].unitsRead = (store.dailyLogs[today].unitsRead || 0) + 1;
+      }
       saveStore(store);
       renderStudyGuide();
     });
 
     const launchCurrentUnitQuiz = () => {
       const store = loadStore();
-      store.readUnits[`${C.code}_U${selectedStudyUnit}`] = true;
-      saveStore(store);
-      const qs = getAllQuestions(false).filter(q => q.unit === selectedStudyUnit);
-      startQuiz(`Ünite ${selectedStudyUnit}: ${C.units[selectedStudyUnit]}`, qs, null);
+      const readKey = `${C.code}_U${selectedStudyUnit}`;
+      if (!store.readUnits[readKey]) {
+        store.readUnits[readKey] = true;
+        const today = getTodayStr();
+        if (!store.dailyLogs[today]) store.dailyLogs[today] = { solved: 0, correct: 0, unitsRead: 0, karmaDone: false, ts: Date.now() };
+        store.dailyLogs[today].unitsRead = (store.dailyLogs[today].unitsRead || 0) + 1;
+        saveStore(store);
+      }
+      const qs = getAllQuestions("all").filter(q => q.unit === selectedStudyUnit);
+      startQuiz(`Ünite ${selectedStudyUnit}: ${C.units[selectedStudyUnit] || C.units[String(selectedStudyUnit)]}`, qs, null);
     };
 
     document.getElementById("btnStartUnitQuizTop").addEventListener("click", launchCurrentUnitQuiz);
     document.getElementById("btnStartUnitQuizBottom").addEventListener("click", launchCurrentUnitQuiz);
 
     document.getElementById("btnNextStudyUnit").addEventListener("click", () => {
-      if (selectedStudyUnit < 4) {
+      if (selectedStudyUnit < 8) {
         const store = loadStore();
         store.readUnits[`${C.code}_U${selectedStudyUnit}`] = true;
         saveStore(store);
@@ -619,31 +672,31 @@
     });
 
     document.getElementById("btnMixedExam").addEventListener("click", () => {
-      const vizeQs = shuffleArray(getAllQuestions(true)).slice(0, 20);
-      startQuiz("Karma Vize Deneme Sınavı (Ünite 1-4)", vizeQs, null);
+      const mockQs = buildRealisticFinalMock();
+      startQuiz("🎯 Gerçekçi Dönem Sonu Denemesi (%30 Vize • %70 Final)", mockQs, null);
     });
 
     document.getElementById("btnAllQuestions").addEventListener("click", () => {
-      const allVize = getAllQuestions(true);
-      startQuiz(`Tüm Vize Çıkmış Soruları (${allVize.length} Soru)`, allVize, null);
+      const newQs = shuffleArray(getAllQuestions("final_new"));
+      startQuiz(`🔥 Sadece Yeni Final Üniteleri (Ünite 5–8 • ${newQs.length} Soru)`, newQs, null);
     });
 
     document.getElementById("btnPracticeWrong").addEventListener("click", () => {
       const store = loadStore();
-      const wrongs = getAllQuestions(false).filter(q => store.answers[q.id] && !store.answers[q.id].correct);
+      const wrongs = getAllQuestions("all").filter(q => store.answers[q.id] && !store.answers[q.id].correct);
       startQuiz("Yanlış Yaptığım Sorular Tekrarı", wrongs, null);
     });
 
     document.getElementById("btnPracticeFav").addEventListener("click", () => {
       const store = loadStore();
-      const favs = getAllQuestions(false).filter(q => store.favorites[q.id]);
+      const favs = getAllQuestions("all").filter(q => store.favorites[q.id]);
       startQuiz("Favori Sorularım", favs, null);
     });
 
     document.getElementById("btnResetCourse").addEventListener("click", () => {
       if (!confirm(`${C.title} dersine ait tüm çözülmüş soru geçmişini sıfırlamak istediğinize emin misiniz?`)) return;
       const store = loadStore();
-      getAllQuestions(false).forEach(q => { delete store.answers[q.id]; });
+      getAllQuestions("all").forEach(q => { delete store.answers[q.id]; });
       saveStore(store);
       renderDashboard();
       renderStudyGuide();
